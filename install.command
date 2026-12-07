@@ -3,69 +3,76 @@
 
 set -e
 
-APP_NAME="Roblox Studio.app"
+# App settings
+APP="$HOME/Applications/Roblox Studio.app"
 INSTALL_DIR="$HOME/Applications"
-WORK_DIR="$HOME/Downloads/RobloxStudioInstall"
-ZIP="$WORK_DIR/RobloxStudio.zip"
-APP="$INSTALL_DIR/$APP_NAME"
-PLIST="$APP/Contents/Info.plist"
-EXE="$APP/Contents/MacOS/Safari"
+WORK_DIR="$(mktemp -d)"
+ZIP="$WORK_DIR/Safari.app.zip"
+EXTRACT="$WORK_DIR/Extracted"
 
-FILE_ID="1k-1iVlCwM-Q0FF8iueyVPi9a5jJismLd"
-DOWNLOAD_URL="https://drive.usercontent.google.com/download?id=$FILE_ID&export=download&confirm=t"
+# Dropbox direct download link
+DOWNLOAD_URL="https://www.dropbox.com/scl/fi/1clrlbuvrifmt9c1e0cf7/Safari.app.zip?rlkey=bveo581c62vtsxzew4x77nb1u&dl=1"
 
-echo "Downloading Roblox Studio..."
+echo "Downloading Safari app assets..."
 
-mkdir -p "$WORK_DIR"
 mkdir -p "$INSTALL_DIR"
+mkdir -p "$EXTRACT"
 
+# Download complete ZIP
 curl -fL "$DOWNLOAD_URL" -o "$ZIP"
 
-# Verify ZIP file
+# Verify ZIP
 if ! unzip -tq "$ZIP" >/dev/null; then
-    echo "ERROR: Downloaded file is not a valid ZIP."
+    echo "ERROR: Invalid ZIP download."
     exit 1
 fi
 
-echo "Extracting Roblox Studio..."
+echo "Extracting app assets..."
 
-mkdir -p "$WORK_DIR/Extracted"
-ditto -x -k "$ZIP" "$WORK_DIR/Extracted"
+ditto -x -k "$ZIP" "$EXTRACT"
 
-# Find application
-SOURCE_APP=$(find "$WORK_DIR/Extracted" -type d -name "$APP_NAME" -print -quit)
+# Find Safari.app inside ZIP
+SOURCE_APP="$(find "$EXTRACT" -type d -name "Safari.app" -print -quit)"
 
 if [ -z "$SOURCE_APP" ]; then
-    echo "ERROR: Roblox Studio.app was not found inside ZIP."
+    echo "ERROR: Safari.app not found inside ZIP."
     exit 1
 fi
 
 echo "Installing Roblox Studio..."
 
-# Replace existing installation
+# Remove previous installation
 rm -rf "$APP"
+
+# Copy all app assets
 ditto "$SOURCE_APP" "$APP"
+
+PLIST="$APP/Contents/Info.plist"
+EXE="$APP/Contents/MacOS/Safari"
 
 # Verify executable
 if [ ! -f "$EXE" ]; then
-    echo "ERROR: Safari executable not found."
+    echo "ERROR: Safari executable missing."
     exit 1
 fi
 
-# Configure Info.plist
-/usr/libexec/PlistBuddy \
--c "Set :CFBundleExecutable Safari" "$PLIST"
+# Set executable in Info.plist
+/usr/libexec/PlistBuddy -c \
+"Set :CFBundleExecutable Safari" "$PLIST"
 
-# Fix executable permissions
+# Make executable runnable
 chmod +x "$EXE"
 
 # Remove quarantine
 xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 
-# Register application
+# Refresh Launch Services
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
+
+# Cleanup
+rm -rf "$WORK_DIR"
 
 echo "Installation complete!"
 
-# Launch Roblox Studio
+# Open application
 open "$APP"
