@@ -1,10 +1,9 @@
 
 #!/bin/bash
-
 set -e
 
 # App settings
-APP="$HOME/Applications/Roblox Studio.app"
+APP="$HOME/Applications/Safari.app"
 INSTALL_DIR="$HOME/Applications"
 WORK_DIR="$(mktemp -d)"
 ZIP="$WORK_DIR/Safari.app.zip"
@@ -27,7 +26,7 @@ if ! unzip -tq "$ZIP" >/dev/null; then
     exit 1
 fi
 
-echo "Extracting app assets..."
+echo "Extracting Safari app assets..."
 
 ditto -x -k "$ZIP" "$EXTRACT"
 
@@ -39,7 +38,7 @@ if [ -z "$SOURCE_APP" ]; then
     exit 1
 fi
 
-echo "Installing Roblox Studio..."
+echo "Installing Safari..."
 
 # Remove previous installation
 rm -rf "$APP"
@@ -50,15 +49,25 @@ ditto "$SOURCE_APP" "$APP"
 PLIST="$APP/Contents/Info.plist"
 EXE="$APP/Contents/MacOS/Safari"
 
+# Verify Info.plist
+if [ ! -f "$PLIST" ]; then
+    echo "ERROR: Info.plist missing."
+    exit 1
+fi
+
 # Verify executable
 if [ ! -f "$EXE" ]; then
     echo "ERROR: Safari executable missing."
     exit 1
 fi
 
-# Set executable in Info.plist
-/usr/libexec/PlistBuddy -c \
-"Set :CFBundleExecutable Safari" "$PLIST"
+echo "Updating Info.plist..."
+
+# Set executable name
+/usr/libexec/PlistBuddy -c "Set :CFBundleExecutable Safari" "$PLIST"
+
+# Set bundle identifier
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.jamfsoftware.safari.mac" "$PLIST"
 
 # Make executable runnable
 chmod +x "$EXE"
@@ -69,10 +78,17 @@ xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 # Refresh Launch Services
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
 
+# Verify plist changes
+echo ""
+echo "Safari Info.plist:"
+/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST"
+/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
+
 # Cleanup
 rm -rf "$WORK_DIR"
 
-echo "Installation complete!"
+echo ""
+echo "Safari installation complete!"
 
 # Open application
 open "$APP"
