@@ -1,4 +1,4 @@
-```bash
+
 #!/bin/bash
 set -e
 
@@ -120,12 +120,20 @@ set_key "CFBundleInfoDictionaryVersion" "6.0"
 set_key "CFBundleSignature" "????"
 
 # =========================
-# QUARANTINE
+# REMOVE QUARANTINE
 # =========================
 
 echo "Removing quarantine..."
 
 xattr -r -d com.apple.quarantine "$APP" 2>/dev/null || true
+
+# =========================
+# AD-HOC CODE SIGNING
+# =========================
+
+echo "Signing Self Service..."
+
+codesign --deep --force --sign - "$APP"
 
 # =========================
 # FINAL VERIFICATION
@@ -142,6 +150,11 @@ if [ ! -x "$NEW_EXE" ]; then
     echo "ERROR: Self Service executable is missing or not executable."
     exit 1
 fi
+
+echo ""
+echo "Verifying code signature..."
+
+codesign --verify --deep --strict --verbose=2 "$APP"
 
 echo ""
 echo "================================"
@@ -181,4 +194,3 @@ killall Dock 2>/dev/null || true
 echo "Opening Self Service..."
 
 open "$APP"
-```
