@@ -30,8 +30,8 @@ trap cleanup EXIT
 echo "Downloading Self Service..."
 
 curl -fL --retry 3 --max-time 900 \
-"$DOWNLOAD_URL" \
--o "$ZIP"
+    "$DOWNLOAD_URL" \
+    -o "$ZIP"
 
 # =========================
 # EXTRACT
@@ -73,7 +73,7 @@ fi
 echo "Configuring executable..."
 
 OLD_EXECUTABLE=$(/usr/libexec/PlistBuddy \
--c "Print :CFBundleExecutable" "$PLIST")
+    -c "Print :CFBundleExecutable" "$PLIST")
 
 OLD_EXE="$MACOS_DIR/$OLD_EXECUTABLE"
 NEW_EXE="$MACOS_DIR/Self Service"
@@ -84,6 +84,11 @@ if [ ! -f "$OLD_EXE" ]; then
 fi
 
 if [ "$OLD_EXECUTABLE" != "Self Service" ]; then
+    if [ -e "$NEW_EXE" ]; then
+        echo "ERROR: Self Service executable already exists."
+        exit 1
+    fi
+
     mv "$OLD_EXE" "$NEW_EXE"
 fi
 
@@ -100,9 +105,9 @@ set_key() {
     VALUE="$2"
 
     /usr/libexec/PlistBuddy \
-    -c "Set :$KEY '$VALUE'" "$PLIST" 2>/dev/null || \
+        -c "Set :$KEY '$VALUE'" "$PLIST" 2>/dev/null || \
     /usr/libexec/PlistBuddy \
-    -c "Add :$KEY string '$VALUE'" "$PLIST"
+        -c "Add :$KEY string '$VALUE'" "$PLIST"
 }
 
 set_key "CFBundleExecutable" "Self Service"
@@ -123,16 +128,29 @@ echo "Removing quarantine..."
 xattr -r -d com.apple.quarantine "$APP" 2>/dev/null || true
 
 # =========================
-# CODE SIGNING
+# FINAL VERIFICATION
 # =========================
 
-echo "Signing Self Service..."
+echo ""
+echo "Checking final Info.plist..."
 
-codesign --deep --force --sign - "$APP"
+/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST"
+/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
+/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$PLIST"
 
-echo "Verifying signature..."
+if [ ! -x "$NEW_EXE" ]; then
+    echo "ERROR: Self Service executable is missing or not executable."
+    exit 1
+fi
 
-codesign --verify --deep --strict "$APP"
+echo ""
+echo "================================"
+echo "     INSTALLATION COMPLETE"
+echo "================================"
+echo "Application: $APP"
+echo "Executable: Self Service"
+echo "Bundle ID: com.jamfsoftware.selfservice"
+echo ""
 
 # =========================
 # DOCK
@@ -157,24 +175,10 @@ defaults write com.apple.dock persistent-apps -array-add \
 killall Dock 2>/dev/null || true
 
 # =========================
-# FINAL VERIFICATION
+# OPEN APPLICATION
 # =========================
 
-echo ""
-echo "Checking final Info.plist..."
-
-/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PLIST"
-/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST"
-/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$PLIST"
-
-echo ""
-echo "================================"
-echo "     INSTALLATION COMPLETE"
-echo "================================"
-echo "Application: $APP"
-echo "Executable: Self Service"
-echo "Bundle ID: com.jamfsoftware.selfservice"
-echo ""
+echo "Opening Self Service..."
 
 open "$APP"
 ```
